@@ -1,0 +1,32 @@
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body, #root { height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', Roboto, sans-serif;
+  background: #0A0A0A;
+  color: #0A0A0A;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+button, input, textarea, select { font-family: inherit; }
+button { cursor: pointer; }
+input, textarea, select { outline: none; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.3); }
+
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slideIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.fade-in { animation: fadeIn 0.35s ease-out; }
+.slide-in { animation: slideIn 0.4s ease-out; }
+.pulse { animation: pulse 2s ease-in-out infinite; }
+
+.hoverable { transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease; }
+.hoverable:hover { transform: translateY(-1px); }
+.card-hover:hover { box-shadow: 0 8px 24px rgba(0,0,0,0.08); border-color: #0A0A0A !important; }
+.btn-yellow:hover { background: #FFE94A !important; }
+.btn-black:hover { background: #1F1F1F !important; }
+.btn-ghost:hover { background: #F4F4F4 !important; }
+
+::selection { background: #FFD700; color: #0A0A0A; }

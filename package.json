@@ -1,0 +1,21 @@
+{
+  "name": "jobsite-ua",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jobsite — джоб-платформа нового покоління для України",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "build": "cd client && npm install && npm run build",
+    "reset-db": "node -e \"require('fs').rmSync('server/data', {recursive:true, force:true}); console.log('DB reset — буде пересіяно при старті')\""
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
