@@ -1,7 +1,103 @@
-/* Кабінет роботодавця (desktop dashboard) — на реальних даних API */
-import { useEffect, useState } from "react";
+/* Кабінет роботодавця — desktop dashboard + адаптивна мобільна версія */
+import { createContext, useContext, useEffect, useState } from "react";
 import { C, L, SHADOW, CompanyLogo, Pill, Btn, Card, Switch, Stat, Field, inputStyle, MESSENGER, JobChatButton } from "./ui.jsx";
 import { get, post, patch } from "./api.js";
+
+/* ── responsive ── */
+const MobileCtx = createContext(false);
+const useMobile = () => useContext(MobileCtx);
+
+function useIsMobile(bp = 900) {
+  const [m, setM] = useState(typeof window !== "undefined" && window.innerWidth <= bp);
+  useEffect(() => {
+    const h = () => setM(window.innerWidth <= bp);
+    window.addEventListener("resize", h);
+    return () => window.removeEventListener("resize", h);
+  }, [bp]);
+  return m;
+}
+
+const NAV_ITEMS = [
+  { id: "dashboard", icon: L.LayoutDashboard, label: "Дашборд" },
+  { id: "jobs", icon: L.Briefcase, label: "Вакансії" },
+  { id: "pipeline", icon: L.Users, label: "Кандидати" },
+  { id: "post", icon: L.Plus, label: "Нова вакансія", highlight: true },
+  { id: "analytics", icon: L.BarChart3, label: "Аналітика" },
+  { id: "brand", icon: L.Sparkles, label: "Brand Studio" },
+  { id: "messages", icon: L.MessageSquare, label: "Повідомлення" },
+];
+
+function MobileHeader({ user, onOpenMenu }) {
+  return (
+    <div style={{
+      position: "sticky", top: 0, zIndex: 40, background: C.black, color: C.white,
+      display: "flex", alignItems: "center", justifyContent: "space-between",
+      padding: "14px 16px",
+    }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: -0.8 }}>
+          Jobsite<span style={{ color: C.yellow }}>.</span>
+        </div>
+        <Pill bg={C.yellow} color={C.black} bold small>BIZ</Pill>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ width: 30, height: 30, borderRadius: 8, background: C.yellow, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 900, color: C.black }}>
+          {user.fb || user.company?.slice(0, 2).toUpperCase()}
+        </div>
+        <button onClick={onOpenMenu} style={{ background: C.gray90, border: "none", borderRadius: 10, padding: 9, display: "flex" }}>
+          <L.MoreHorizontal size={18} color={C.white} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function MobileMenu({ user, active, counts, onNavigate, onLogout, onClose }) {
+  return (
+    <>
+      <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 70, animation: "fadeIn 0.2s ease-out" }} />
+      <div className="slide-in" style={{
+        position: "fixed", top: 0, left: 0, bottom: 0, width: "min(300px, 85vw)",
+        background: C.black, color: C.white, zIndex: 71, padding: "24px 16px",
+        display: "flex", flexDirection: "column", gap: 4, overflowY: "auto",
+      }}>
+        <div style={{ padding: "0 10px 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: -0.8 }}>
+            Jobsite<span style={{ color: C.yellow }}>.</span>
+          </div>
+          <button onClick={onClose} style={{ background: C.gray90, border: "none", borderRadius: 10, padding: 8, display: "flex" }}>
+            <L.X size={16} color={C.white} />
+          </button>
+        </div>
+        {NAV_ITEMS.map(it => {
+          const Icon = it.icon, on = active === it.id;
+          const badge = it.id === "jobs" ? counts.jobs : it.id === "pipeline" ? counts.candidates : 0;
+          return (
+            <button key={it.id} onClick={() => { onNavigate(it.id); onClose(); }} style={{
+              background: it.highlight ? C.yellow : on ? C.gray90 : "transparent",
+              color: it.highlight ? C.black : on ? C.white : C.gray30,
+              border: "none", borderRadius: 10, padding: "13px 14px",
+              fontSize: 14, fontWeight: it.highlight ? 800 : on ? 700 : 600,
+              display: "flex", alignItems: "center", gap: 12, textAlign: "left", width: "100%",
+              marginTop: it.highlight ? 8 : 0, marginBottom: it.highlight ? 8 : 0,
+            }}>
+              <Icon size={17} color={it.highlight ? C.black : on ? C.yellow : C.gray30} />
+              <span style={{ flex: 1 }}>{it.label}</span>
+              {badge > 0 && <Pill bg={on ? C.yellow : C.gray90} color={on ? C.black : C.gray30} bold small>{badge}</Pill>}
+            </button>
+          );
+        })}
+        <div style={{ flex: 1 }} />
+        <div style={{ padding: "14px 10px", borderTop: `1px solid ${C.gray90}` }}>
+          <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 10 }}>{user.company}</div>
+          <button onClick={onLogout} style={{ width: "100%", background: "transparent", color: C.gray30, border: `1px solid ${C.gray90}`, borderRadius: 10, padding: "10px 12px", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+            <L.LogOut size={14} /> Вийти
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
 
 /* ── sidebar ── */
 function EmpSidebar({ user, active, counts, onNavigate, onLogout }) {
@@ -78,19 +174,21 @@ function EmpSidebar({ user, active, counts, onNavigate, onLogout }) {
 }
 
 function EmpHeader({ title, subtitle, actions }) {
+  const isMobile = useMobile();
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: isMobile ? "stretch" : "center", marginBottom: isMobile ? 20 : 28, flexDirection: isMobile ? "column" : "row", gap: isMobile ? 14 : 0 }}>
       <div>
-        <div style={{ fontSize: 30, fontWeight: 900, color: C.black, letterSpacing: -1.2, lineHeight: 1.1 }}>{title}</div>
-        {subtitle && <div style={{ fontSize: 14, color: C.gray50, marginTop: 6, fontWeight: 500 }}>{subtitle}</div>}
+        <div style={{ fontSize: isMobile ? 24 : 30, fontWeight: 900, color: C.black, letterSpacing: -1.2, lineHeight: 1.1 }}>{title}</div>
+        {subtitle && <div style={{ fontSize: isMobile ? 13 : 14, color: C.gray50, marginTop: 6, fontWeight: 500 }}>{subtitle}</div>}
       </div>
-      {actions && <div style={{ display: "flex", gap: 10 }}>{actions}</div>}
+      {actions && <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>{actions}</div>}
     </div>
   );
 }
 
 /* ── дашборд ── */
 function EmpDashboard({ user, stats, candidates, onNavigate }) {
+  const isMobile = useMobile();
   if (!stats) return <div style={{ color: C.gray50, padding: 40 }}>Завантаження...</div>;
   const activeJobs = stats.jobs.filter(j => j.status === "active");
   return (
@@ -103,14 +201,14 @@ function EmpDashboard({ user, stats, candidates, onNavigate }) {
         ]}
       />
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16, marginBottom: 28 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, 1fr)", gap: isMobile ? 10 : 16, marginBottom: isMobile ? 20 : 28 }}>
         <Stat label="Активні вакансії" value={stats.activeJobs} icon={L.Briefcase} accent={C.yellowLight} />
         <Stat label="Кандидати" value={stats.totalCandidates} delta={stats.newToday ? `+${stats.newToday} за 24 год` : undefined} icon={L.UserPlus} accent={C.successLight} />
         <Stat label="Інтерв'ю в процесі" value={stats.interviews} icon={L.Calendar} accent={C.infoLight} />
         <Stat label="Перегляди вакансій" value={stats.views.toLocaleString()} icon={L.Eye} accent={C.purpleLight} />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: 20, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1.6fr 1fr", gap: 20, marginBottom: 20 }}>
         <Card padding={22} style={{ marginBottom: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
             <div>
@@ -165,10 +263,27 @@ function EmpDashboard({ user, stats, candidates, onNavigate }) {
           </div>
           <Btn variant="ghost" size="sm" rightIcon={L.ArrowRight} onClick={() => onNavigate("jobs")}>Усі</Btn>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 12, fontSize: 11, color: C.gray50, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, padding: "0 0 12px", borderBottom: `1px solid ${C.gray08}` }}>
-          <div>Позиція</div><div>Статус</div><div>Відгуки</div><div>Fit avg</div><div>Сьогодні</div>
-        </div>
-        {activeJobs.map(j => (
+        {!isMobile && (
+          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 12, fontSize: 11, color: C.gray50, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, padding: "0 0 12px", borderBottom: `1px solid ${C.gray08}` }}>
+            <div>Позиція</div><div>Статус</div><div>Відгуки</div><div>Fit avg</div><div>Сьогодні</div>
+          </div>
+        )}
+        {activeJobs.map(j => isMobile ? (
+          <div key={j.id} style={{ padding: "13px 0", borderBottom: `1px solid ${C.gray08}` }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, marginBottom: 8 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 800, color: C.black, letterSpacing: -0.2 }}>{j.title}</div>
+                <div style={{ fontSize: 11, color: C.gray50, marginTop: 2 }}>{j.location} · {j.salary}</div>
+              </div>
+              <Pill bg={C.successLight} color={C.success} bold>Активна</Pill>
+            </div>
+            <div style={{ display: "flex", gap: 14, fontSize: 12, color: C.gray50, fontWeight: 600 }}>
+              <span><strong style={{ color: C.black }}>{j.applicants}</strong> відгуків</span>
+              <span>fit <strong style={{ color: C.black }}>{j.fitAvg || "—"}</strong></span>
+              <span style={{ color: j.newToday > 0 ? C.success : C.gray50 }}>+{j.newToday} сьогодні</span>
+            </div>
+          </div>
+        ) : (
           <div key={j.id} className="hoverable" style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 12, alignItems: "center", padding: "14px 0", borderBottom: `1px solid ${C.gray08}` }}>
             <div>
               <div style={{ fontSize: 14, fontWeight: 800, color: C.black, letterSpacing: -0.2 }}>{j.title}</div>
@@ -189,6 +304,7 @@ function EmpDashboard({ user, stats, candidates, onNavigate }) {
 
 /* ── вакансії ── */
 function EmpJobs({ stats, onNavigate, onChanged }) {
+  const isMobile = useMobile();
   const [filter, setFilter] = useState("all");
   const [chatJob, setChatJob] = useState(null);
   if (!stats) return null;
@@ -211,7 +327,7 @@ function EmpJobs({ stats, onNavigate, onChanged }) {
         subtitle={`${jobs.length} вакансій · ${stats.totalCandidates} кандидатів`}
         actions={[<Btn key={1} size="md" leftIcon={L.Plus} onClick={() => onNavigate("post")}>Нова вакансія</Btn>]}
       />
-      <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
         {[
           { id: "all", label: "Усі", count: jobs.length },
           { id: "active", label: "Активні", count: jobs.filter(j => j.status === "active").length },
@@ -226,6 +342,42 @@ function EmpJobs({ stats, onNavigate, onChanged }) {
         ))}
       </div>
 
+      {isMobile ? (
+        <>
+          {filtered.map(j => {
+            const s = statusMap[j.status];
+            const m = MESSENGER[j.chat?.type] || MESSENGER.telegram;
+            const Icon = L[m.icon] || L.MessageCircle;
+            return (
+              <Card key={j.id} padding={16}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, marginBottom: 10 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: C.black, letterSpacing: -0.2 }}>{j.title}</div>
+                    <div style={{ fontSize: 12, color: C.gray50, marginTop: 3 }}>{j.location} · {j.salary}</div>
+                  </div>
+                  <button onClick={() => cycleStatus(j)} style={{ background: "none", border: "none", padding: 0, flexShrink: 0 }}>
+                    <Pill bg={s.bg} color={s.color} bold>{s.label}</Pill>
+                  </button>
+                </div>
+                <div style={{ display: "flex", gap: 14, fontSize: 12, color: C.gray50, fontWeight: 600, marginBottom: 12, flexWrap: "wrap" }}>
+                  <span><L.Eye size={11} style={{ verticalAlign: -1 }} /> {(j.views || 0).toLocaleString()}</span>
+                  <span><strong style={{ color: C.black }}>{j.applicants}</strong> відгуків{j.newToday > 0 && <span style={{ color: C.success }}> +{j.newToday}</span>}</span>
+                  <span>fit <strong style={{ color: C.black }}>{j.fitAvg || "—"}</strong></span>
+                  <span>{j.posted}</span>
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <Btn size="sm" variant="outline" leftIcon={L.Users} onClick={() => onNavigate("pipeline", j.id)}>Кандидати</Btn>
+                  <button onClick={() => setChatJob(j)} className="hoverable" style={{ background: j.chat?.enabled ? C.yellowLight : C.gray04, border: "none", borderRadius: 8, padding: "8px 10px", display: "flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 700, color: C.gray90 }}>
+                    <Icon size={13} color={j.chat?.enabled ? m.color : C.gray50} /> Чат
+                  </button>
+                  <div style={{ flex: 1 }} />
+                  <Switch on={j.chat?.enabled} onToggle={async () => { await patch(`/jobs/${j.id}`, { chat: { enabled: !j.chat?.enabled } }); onChanged(); }} />
+                </div>
+              </Card>
+            );
+          })}
+        </>
+      ) : (
       <Card padding={0}>
         <div style={{ display: "grid", gridTemplateColumns: "2.2fr 1fr 1fr 1fr 1fr 1fr 1.1fr auto", gap: 14, fontSize: 11, color: C.gray50, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, padding: "16px 20px", borderBottom: `1px solid ${C.gray08}` }}>
           <div>Позиція</div><div>Статус</div><div>Перегляди</div><div>Відгуки</div><div>Fit avg</div><div>Опубліковано</div><div>Чат</div><div></div>
@@ -272,6 +424,7 @@ function EmpJobs({ stats, onNavigate, onChanged }) {
           );
         })}
       </Card>
+      )}
 
       {chatJob && <ChatSettingsModal job={chatJob} onClose={() => { setChatJob(null); onChanged(); }} />}
     </>
@@ -291,8 +444,8 @@ function ChatSettingsModal({ job, onClose }) {
     <>
       <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 60, animation: "fadeIn 0.2s ease-out" }} />
       <div className="slide-in" style={{
-        position: "fixed", top: 0, right: 0, bottom: 0, width: 440, background: C.white,
-        zIndex: 61, boxShadow: SHADOW.xl, overflowY: "auto", padding: 28,
+        position: "fixed", top: 0, right: 0, bottom: 0, width: "min(440px, 100vw)", background: C.white,
+        zIndex: 61, boxShadow: SHADOW.xl, overflowY: "auto", padding: "24px 20px",
       }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
           <div>
@@ -352,6 +505,7 @@ function ChatSettingsModal({ job, onClose }) {
 
 /* ── нова вакансія ── */
 function EmpPostJob({ onNavigate, onPublished }) {
+  const isMobile = useMobile();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
     title: "", location: "Київ", format: "Віддалено",
@@ -395,19 +549,19 @@ function EmpPostJob({ onNavigate, onPublished }) {
         actions={[<Btn key={1} variant="outline" size="md" onClick={() => onNavigate("dashboard")}>Скасувати</Btn>]}
       />
 
-      <div style={{ display: "flex", gap: 6, marginBottom: 32 }}>
+      <div style={{ display: "flex", gap: 6, marginBottom: isMobile ? 22 : 32 }}>
         {["Основне", "Опис", "Вимоги", "Публікація"].map((lbl, i) => (
           <div key={i} style={{ flex: 1 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 8, background: i <= step ? C.black : C.gray04, color: i <= step ? C.yellow : C.gray50, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 900 }}>{i + 1}</div>
-              <span style={{ fontSize: 13, fontWeight: i === step ? 900 : 600, color: i <= step ? C.black : C.gray50 }}>{lbl}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 6 : 10, marginBottom: 8 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 8, background: i <= step ? C.black : C.gray04, color: i <= step ? C.yellow : C.gray50, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 900, flexShrink: 0 }}>{i + 1}</div>
+              {(!isMobile || i === step) && <span style={{ fontSize: isMobile ? 12 : 13, fontWeight: i === step ? 900 : 600, color: i <= step ? C.black : C.gray50, whiteSpace: "nowrap" }}>{lbl}</span>}
             </div>
             <div style={{ height: 4, borderRadius: 2, background: i <= step ? C.black : C.gray08, transition: "background 0.3s" }} />
           </div>
         ))}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 24 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1.5fr 1fr", gap: isMobile ? 16 : 24 }}>
         <Card padding={28}>
           {step === 0 && (
             <div className="fade-in">
@@ -546,7 +700,7 @@ function EmpPostJob({ onNavigate, onPublished }) {
           )}
         </Card>
 
-        <div style={{ position: "sticky", top: 20, alignSelf: "start" }}>
+        <div style={{ position: isMobile ? "static" : "sticky", top: 20, alignSelf: "start" }}>
           <Card yellow style={{ marginBottom: 16 }} padding={20}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
               <L.Sparkles size={18} color={C.black} />
@@ -585,6 +739,7 @@ function EmpPostJob({ onNavigate, onPublished }) {
 
 /* ── воронка (kanban) ── */
 function EmpPipeline({ stats, initialJobId, onChanged }) {
+  const isMobile = useMobile();
   const stages = [
     { id: "new", label: "Нові", color: C.info },
     { id: "screening", label: "Скринінг", color: C.purple },
@@ -616,17 +771,19 @@ function EmpPipeline({ stats, initialJobId, onChanged }) {
         title="Воронка кандидатів"
         subtitle={`${cands.length} кандидатів · AI-ранжування за fit-score`}
         actions={[
-          <select key={1} value={selectedJob || ""} onChange={e => setSelectedJob(Number(e.target.value))} style={{ ...inputStyle, width: "auto", fontWeight: 700, minWidth: 260 }}>
+          <select key={1} value={selectedJob || ""} onChange={e => setSelectedJob(Number(e.target.value))} style={{ ...inputStyle, width: isMobile ? "100%" : "auto", fontWeight: 700, minWidth: isMobile ? 0 : 260 }}>
             {activeJobs.map(j => <option key={j.id} value={j.id}>{j.title}</option>)}
           </select>,
         ]}
       />
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 14 }}>
+      <div style={isMobile
+        ? { display: "flex", gap: 12, overflowX: "auto", WebkitOverflowScrolling: "touch", margin: "0 -16px", padding: "0 16px 16px" }
+        : { display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 14 }}>
         {stages.map(s => {
           const items = cands.filter(c => c.status === s.id);
           return (
-            <div key={s.id} style={{ background: C.gray02, borderRadius: 14, padding: 12, minHeight: 500 }}>
+            <div key={s.id} style={{ background: C.gray02, borderRadius: 14, padding: 12, minHeight: isMobile ? 360 : 500, ...(isMobile ? { minWidth: 260, flexShrink: 0 } : {}) }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 6px 12px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <div style={{ width: 10, height: 10, borderRadius: 5, background: s.color }} />
@@ -680,8 +837,8 @@ function CandidateDrawer({ c, onClose, onAdvance }) {
     <>
       <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 50, animation: "fadeIn 0.2s ease-out" }} />
       <div className="slide-in" style={{
-        position: "fixed", top: 0, right: 0, bottom: 0, width: 480, background: C.white, zIndex: 51,
-        boxShadow: SHADOW.xl, overflowY: "auto", padding: 28,
+        position: "fixed", top: 0, right: 0, bottom: 0, width: "min(480px, 100vw)", background: C.white, zIndex: 51,
+        boxShadow: SHADOW.xl, overflowY: "auto", padding: "24px 20px",
       }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 22 }}>
           <span style={{ fontSize: 12, color: C.gray50, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1 }}>Профіль кандидата</span>
@@ -762,6 +919,7 @@ function CandidateDrawer({ c, onClose, onAdvance }) {
 
 /* ── аналітика ── */
 function EmpAnalytics({ stats }) {
+  const isMobile = useMobile();
   const weekly = [
     { day: "Пн", views: 430, apps: 18 }, { day: "Вт", views: 512, apps: 24 },
     { day: "Ср", views: 398, apps: 15 }, { day: "Чт", views: 687, apps: 31 },
@@ -788,14 +946,14 @@ function EmpAnalytics({ stats }) {
         subtitle="Показники найму та порівняння з ринком"
       />
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16, marginBottom: 24 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, 1fr)", gap: isMobile ? 10 : 16, marginBottom: 24 }}>
         <Stat label="Перегляди вакансій" value={(stats?.views || 0).toLocaleString()} delta="+18%" icon={L.Eye} accent={C.infoLight} />
         <Stat label="Конверсія у відгук" value={conv + "%"} delta="+0.8pp" icon={L.Percent} accent={C.successLight} />
         <Stat label="Час до найму" value="14 днів" delta="-3 дні vs ринок" icon={L.Clock} accent={C.purpleLight} />
         <Stat label="Cost per hire" value="$420" delta="-$180 vs ринок" icon={L.DollarSign} accent={C.yellowLight} />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: 20, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1.6fr 1fr", gap: 20, marginBottom: 20 }}>
         <Card padding={24} style={{ marginBottom: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
             <div>
@@ -844,7 +1002,7 @@ function EmpAnalytics({ stats }) {
             <div style={{ fontSize: 12, color: C.gray50, marginTop: 2 }}>Ваші показники vs середнє по IT-компаніях</div>
           </div>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: isMobile ? 10 : 16 }}>
           {[
             { label: "Час відповіді HR", you: "3.2 год", market: "12 год", better: true, delta: "4× швидше" },
             { label: "Response rate", you: "78%", market: "62%", better: true, delta: "+16 pp" },
@@ -873,6 +1031,7 @@ function EmpAnalytics({ stats }) {
 
 /* ── brand studio ── */
 function EmpBrand({ user, stats }) {
+  const isMobile = useMobile();
   const [companies, setCompanies] = useState([]);
   useEffect(() => { get("/companies").then(setCompanies).catch(() => {}); }, []);
   const top5 = companies.slice(0, 5);
@@ -889,7 +1048,7 @@ function EmpBrand({ user, stats }) {
         ]}
       />
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1.5fr", gap: 20, marginBottom: 24 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1.5fr", gap: 20, marginBottom: 24 }}>
         <Card padding={28} style={{ background: C.black, color: C.white, border: "none", marginBottom: 0 }}>
           <div style={{ fontSize: 12, color: C.yellow, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, marginBottom: 14 }}>Brand Perception Score</div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 10 }}>
@@ -964,9 +1123,11 @@ function EmpBrand({ user, stats }) {
                 {c.name === user.company && <Pill bg={C.yellow} color={C.black} bold small>ВИ</Pill>}
               </div>
             </div>
-            <div style={{ width: 240, height: 10, background: C.gray04, borderRadius: 5, overflow: "hidden" }}>
-              <div style={{ width: `${c.score}%`, height: "100%", background: c.name === user.company ? C.yellow : C.black, transition: "width 0.6s" }} />
-            </div>
+            {!isMobile && (
+              <div style={{ width: 240, height: 10, background: C.gray04, borderRadius: 5, overflow: "hidden" }}>
+                <div style={{ width: `${c.score}%`, height: "100%", background: c.name === user.company ? C.yellow : C.black, transition: "width 0.6s" }} />
+              </div>
+            )}
             <div style={{ fontSize: 15, fontWeight: 900, color: C.black, width: 40, textAlign: "right", letterSpacing: -0.3 }}>{c.score}</div>
           </div>
         ))}
@@ -977,6 +1138,8 @@ function EmpBrand({ user, stats }) {
 
 /* ── root роботодавця ── */
 export default function EmployerApp({ user, onLogout }) {
+  const isMobile = useIsMobile();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [screen, setScreen] = useState("dashboard");
   const [pipelineJobId, setPipelineJobId] = useState(null);
   const [stats, setStats] = useState(null);
@@ -988,14 +1151,20 @@ export default function EmployerApp({ user, onLogout }) {
   };
   useEffect(load, []);
 
-  const nav = (s, jobId) => { setScreen(s); if (jobId) setPipelineJobId(jobId); };
+  const nav = (s, jobId) => { setScreen(s); if (jobId) setPipelineJobId(jobId); window.scrollTo(0, 0); };
+  const counts = { jobs: stats?.jobs?.length || 0, candidates: candidates.length };
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", background: C.gray02 }}>
-      <EmpSidebar user={user} active={screen}
-        counts={{ jobs: stats?.jobs?.length || 0, candidates: candidates.length }}
-        onNavigate={nav} onLogout={onLogout} />
-      <main style={{ flex: 1, padding: "32px 40px", maxWidth: "calc(100vw - 244px)", overflow: "auto" }}>
+    <MobileCtx.Provider value={isMobile}>
+    <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", minHeight: "100vh", background: C.gray02 }}>
+      {isMobile
+        ? <MobileHeader user={user} onOpenMenu={() => setMenuOpen(true)} />
+        : <EmpSidebar user={user} active={screen} counts={counts} onNavigate={nav} onLogout={onLogout} />}
+      {isMobile && menuOpen && (
+        <MobileMenu user={user} active={screen} counts={counts}
+          onNavigate={nav} onLogout={onLogout} onClose={() => setMenuOpen(false)} />
+      )}
+      <main style={{ flex: 1, padding: isMobile ? "20px 16px 48px" : "32px 40px", maxWidth: isMobile ? "100vw" : "calc(100vw - 244px)", overflow: "auto" }}>
         <div className="fade-in" key={screen}>
           {screen === "dashboard" && <EmpDashboard user={user} stats={stats} candidates={candidates} onNavigate={nav} />}
           {screen === "jobs" && <EmpJobs stats={stats} onNavigate={nav} onChanged={load} />}
@@ -1018,5 +1187,6 @@ export default function EmployerApp({ user, onLogout }) {
         </div>
       </main>
     </div>
+    </MobileCtx.Provider>
   );
 }
